@@ -30,7 +30,7 @@ versions and releases, and nothing in the tool itself is preregistered outside i
    1.0), and its `CHANGELOG.md` entry has an `### Outputs changed` section listing exactly what changed and
    which consumers must re-run. A PATCH release never changes an output.
 4. **Consumers pin a tag, never a branch.** The tool keeps a list of its consumers and what each one uses, so a
-   change to those is known to affect someone the tool can't test.
+   change to those is known to affect someone the tool can't test. A public tool keeps no such list (§4).
 5. **Dependencies point one way.** The tool never imports from a consumer or from its own extensions. A test
    enforces it.
 6. **Extensions are versioned apart** and declare the tool versions they were tested against. A new MINOR of
@@ -219,7 +219,11 @@ consumer parses.
   uses = ["export_bids()", "GET /status", "sessions/*.json: rate_measured"]
   ```
 
-- Before changing anything a consumer uses, look it up here. A change to a listed item has a consumer the tool
+- **A public tool keeps no consumers list**, and nothing personal: no names, private repos or paths of the people or
+  projects that use it. Its users pin a tag and read `### Outputs changed` before moving to a new one; a person who
+  wants to track the public tools their own repos pin keeps that list in their own private records, not in the
+  tool. For a public tool, "the consumers that must re-run" (§3) is what a user must re-run, or `none`.
+- Before changing anything a listed consumer uses, look it up here. A change to a listed item has a consumer the tool
   can't test; it is an output change (§3) or an interface change, and the release says so.
 - Keep the list current when a consumer starts or stops using something. A consumer the tool doesn't know
   about gets no warning; that is the consumer's risk, and the reason to be listed.
