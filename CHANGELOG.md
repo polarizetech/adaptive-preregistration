@@ -7,6 +7,8 @@ there.
 
 ## Unreleased
 
+- **A public tool keeps no consumers list.** The person's words (2026-12-03): "the Olimex Shield shouldn't have a tool consumers piece because it's a public repo that other people are allowed to use… that should go for other public tools as well… We can't track the consumers and or anything like personal." `TOOL_VERSIONING.md` rule 4 and §4 now say a public tool lists no consumers and nothing personal about its users; they pin a tag and read `### Outputs changed`. **Behaviour in installed projects:** the protocol text changes on `kit_ap update`; a public tool may drop its `[[consumers]]`. No tool or hook changes.
+
 - **Bench sims in a tool.** A sim in the tool's `sims/<slug>/` whose `SCOPE.toml` says `kind = "bench"`
   (TOOL_VERSIONING.md §1b) runs like part of the test suite against reference implementations in other repos,
   pinned by tag. Its `SCOPE.toml` declares each reference under `[[references]]` (repo, tag, the tag's full
