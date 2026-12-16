@@ -397,7 +397,7 @@ class ClaimFirstTest(KitBase):
         for rel in self.SCOPE_FILES:
             self.assertTrue(os.path.exists(os.path.join(self.repo, rel)), rel)
         self.assertTrue(os.access(os.path.join(self.repo, ".agents/tools/scope-status"), os.X_OK))
-        self.assertIn("**A claim, or an exploratory label.**", self.read("AGENTS.md"))
+        self.assertIn("**A claim, or recorded exploratory.**", self.read("AGENTS.md"))
 
     def test_tool_scope_is_retired_into_prereg(self):
         # The kit as it was: the scoping files belonged to a separate tool-scope module.
