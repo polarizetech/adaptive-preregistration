@@ -468,7 +468,7 @@ def main():
     paths = find_records(a.path)
     unscoped = unscoped_units(a.path)
     if unscoped:
-        print("Unscoped units (a unit starts with its claim, or an exploratory label; SCOPE_PROTOCOL.md §1):")
+        print("Unscoped units (a unit starts with its claim, or an exploratory record; SCOPE_PROTOCOL.md §1):")
         print("\n".join(f"  - {'the repository' if d == '.' else d}: no SCOPE.toml yet" for d in unscoped))
     if not paths:
         return 0  # nothing to check yet: unscoped units are open, not errors

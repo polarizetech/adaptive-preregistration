@@ -10,9 +10,9 @@ dataset analysis.
 
 ## 0. The rules (read these even if you read nothing else)
 
-1. **A claim, or an exploratory label.** A unit starts with a falsifiable claim in the user's own words, with
+1. **A claim, or recorded exploratory.** A unit starts with a falsifiable claim in the user's own words, with
    what would count against it. If the user says the unit is exploratory, it needs no claim yet: it gets a
-   short build note instead, is labelled exploratory, and nothing it shows is a finding (§2).
+   short build note instead, and nothing it shows is a finding (§2). It carries no exploratory label or badge unless the user asks, or the work is published.
 2. **Propose; never substitute.** The assistant offers options and records what the user chooses. It never
    replaces the user's claim, design or decision with its own, silently or otherwise.
 3. **Once a unit has a claim, no scientific feature without a basis and a decision.** Each is assessed against
@@ -49,7 +49,7 @@ how they are measured, and what the test assumes. Findings come from preregister
 
 | Stage | The project's stage, if it declares one | What the record must show |
 |---|---|---|
-| **exploratory** | SKETCH | a build note: what is being built, what is already known, and the date. No claim, and no evidence basis or decision for its features. The unit says it is exploratory wherever someone would read a result from it |
+| **exploratory** | SKETCH | a build note: what is being built, what is already known, and the date. No claim, and no evidence basis or decision for its features. It carries no exploratory label or badge unless the user asks, or the work is published |
 | **testing** | PROBE | a settled claim; every scientific feature has a basis and a decision; overrides and resolved gaps are allowed and recorded |
 | **production** | BENCH, SHIPPED | every scientific feature is established, supported or derived and uses the research, or is an override whose preregistered experiment has been run, with its result and the decision taken on it recorded |
 

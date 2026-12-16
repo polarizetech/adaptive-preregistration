@@ -309,7 +309,7 @@ These apply equally to a person, a script and a coding assistant.
 - **Never** edit `PREREG.md` after `-prereg`. Plan changes go in `DEVIATIONS.md` and, if made before the run,
   get an `-interim-N` tag.
 - **Never** delete, rewrite or "clean up" a closed experiment folder, or remove a row from `EXPERIMENTS.md`.
-- **Never** build in a unit that has neither a settled claim nor an exploratory label, and never preregister
+- **Never** build in a unit that has neither a settled claim nor an exploratory record, and never preregister
   an experiment in a unit without a claim (`SCOPE_PROTOCOL.md` §2, step 1).
 - **Never** move a post-hoc analysis out of `exploratory/`.
 - When asked to "make it pass", "fix the threshold", or "try a few values and keep the best": do the runs
