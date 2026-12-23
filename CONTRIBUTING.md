@@ -6,7 +6,7 @@ and can say where the protocol doesn't fit practice.
 ## Changing the protocol
 
 - Protocol text (`modules/*/protocols/`, `modules/*/instructions.md`) is binding in every project that
-  installs it. Say in the pull request what changes for someone following it, and add a `CHANGELOG.md` entry
+  installs it. Say in the pull request what changes for someone following it,
   saying whether it changes behaviour in installed projects.
 - Cite what a rule is based on in the protocol's references, with a resolvable DOI and how deeply it was read
   ([FT] full text, [AB] abstract).
@@ -29,8 +29,7 @@ and can say where the protocol doesn't fit practice.
 
 ## Releases
 
-Tag `vX.Y.Z` on `main`, move the `CHANGELOG.md` entries under that version, and update `version` and
-`date-released` in `CITATION.cff`.
+Update `version` and `date-released` in `CITATION.cff`, then tag `vX.Y.Z` on `main` with the release notes as the tag message (`git tag -a --cleanup=verbatim vX.Y.Z -F notes.md`) and publish them as the GitHub release.
 
 Release tags are protected by a repository ruleset: once pushed, a `v*` tag can't be moved or deleted, by
 anyone. A mistake in a release is fixed with a new version, never by re-tagging.

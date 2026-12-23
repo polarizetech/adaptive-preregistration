@@ -1,7 +1,7 @@
 {
   "name": "tool-versioning",
   "title": "Tool versioning",
-  "description": "For tool repos (libraries, instruments, bridges) whose output other people's research consumes: one version, output-changing releases named in the changelog, consumers listed, and release-check. Installs alongside prereg.",
+  "description": "For tool repos (libraries, instruments, bridges) whose output other people's research consumes: one version, output-changing releases named in the release notes, consumers listed, and release-check. Installs alongside prereg.",
   "default": false,
   "requires": [],
   "notes": [

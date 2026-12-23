@@ -578,37 +578,43 @@ class ToolVersioningTest(KitBase):
         with open(path, "w") as f:
             f.write(text)
 
-    def release_check(self):
-        return sh(sys.executable, self.RELEASE_CHECK, cwd=self.repo, check=False)
+    def release_check(self, *args):
+        return sh(sys.executable, self.RELEASE_CHECK, *args, cwd=self.repo, check=False)
 
-    def tool_repo(self, version="0.2.0", cff=None, heading=None):
+    def tool_repo(self, version="0.2.0", cff=None):
         self.write("pyproject.toml", f'[build-system]\nrequires = ["setuptools"]\n\n[project]\nname = "t"\n'
                                      f'version = "{version}"\n\n[tool.x]\nversion = "9.9.9"\n')
         self.write("CITATION.cff", f"cff-version: 1.2.0\nversion: {cff or version}\n")
-        self.write("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n"
-                   + (heading or f"## [{version}] — 2026-09-20") + "\n\n- first\n\n## [0.1.0] — 2026-09-01\n\n- old\n")
         sh("git", "add", "-A", cwd=self.repo)
         sh("git", "commit", "-qm", "release", cwd=self.repo)
 
     def test_passes_on_a_tagged_release(self):
         self.tool_repo()
-        sh("git", "tag", "-a", "v0.2.0", "-m", "2026-09-20 first minor", cwd=self.repo)
+        sh("git", "tag", "-a", "--cleanup=verbatim", "v0.2.0", "-m", "2026-09-20 first minor", cwd=self.repo)
         r = self.release_check()
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("released as v0.2.0", r.stdout)
 
     def test_an_unreleased_version_needs_no_tag(self):
-        self.tool_repo(heading="## [0.2.0]")
+        self.tool_repo()
         r = self.release_check()
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("not released yet", r.stdout)
+
+    def test_release_notes_are_checked_before_tagging(self):
+        self.tool_repo()
+        self.write("notes.md", "2026-09-20 first minor\n\n- first\n")
+        r = self.release_check("--notes", "notes.md")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("ready to tag as v0.2.0", r.stdout)
+        self.write("notes.md", "first minor\n")
+        self.assertIn("have no ISO date", self.release_check("--notes", "notes.md").stdout)
 
     def test_failures(self):
         self.tool_repo(cff="0.1.9")
         r = self.release_check()
         self.assertEqual(r.returncode, 1)
         self.assertIn("CITATION.cff version 0.1.9 != 0.2.0", r.stdout)
-        self.assertIn("tag v0.2.0 doesn't exist", r.stdout)
         sh("git", "tag", "v0.2.0", cwd=self.repo)  # lightweight
         self.assertIn("lightweight", self.release_check().stdout)
         for research in ("experiments/E01/PREREG.md", "preregistrations/E01/PREREG.md"):
@@ -617,7 +623,7 @@ class ToolVersioningTest(KitBase):
 
     def test_comparison_units_may_hold_preregistrations(self):
         """TOOL_VERSIONING.md §1a: sims/ and datasets/ comparing the tool with other tools are allowed."""
-        self.tool_repo(heading="## [0.2.0]")
+        self.tool_repo()
         self.write("sims/vs-other/SCOPE.toml", 'format = 3\nunit = "vs-other"\nstage = "exploratory"\n'
                    'compares = [\n  "t 0.2.0",\n  "other 1.0.0",\n]\n')
         self.write("sims/vs-other/preregistrations/E01-agree/PREREG.md", "x\n")
@@ -628,7 +634,7 @@ class ToolVersioningTest(KitBase):
         self.assertEqual(r.returncode, 0, r.stdout)
 
     def test_comparison_unit_failures(self):
-        self.tool_repo(heading="## [0.2.0]")
+        self.tool_repo()
         self.write("EXPERIMENTS.md", "| EID | Unit |\n")
         self.assertIn("no comparison units", self.release_check().stdout)
         self.write("sims/solo/SCOPE.toml", 'format = 3\nunit = "solo"\nstage = "exploratory"\ncompares = ["t"]\n')
@@ -646,7 +652,7 @@ class ToolVersioningTest(KitBase):
 
     def test_a_bench_declares_pinned_references(self):
         """TOOL_VERSIONING.md §1b: a bench sim pins each reference by tag and full commit, and holds no prereg."""
-        self.tool_repo(heading="## [0.2.0]")
+        self.tool_repo()
         self.write("sims/vs-other/SCOPE.toml", 'format = 3\nunit = "vs-other"\ncompares = ["t 0.2.0", "o 1"]\n'
                    '\n[claim]\nkind = "bench"\n')  # a comparison unit, not a bench sim: no references needed
         self.assertEqual(self.release_check().returncode, 0, self.release_check().stdout)
@@ -665,7 +671,7 @@ class ToolVersioningTest(KitBase):
         self.assertIn("tolerances are its preregistration", self.release_check().stdout)
 
     def test_bench_results_need_tolerances(self):
-        self.tool_repo(heading="## [0.2.0]")
+        self.tool_repo()
         self.write("sims/vs-ref/SCOPE.toml", self.BENCH_SCOPE)
         self.write("sims/vs-ref/results/0.2.0.json", '{"passed": true}\n')
         self.assertIn("results but no tolerances.toml", self.release_check().stdout)
@@ -677,14 +683,14 @@ class ToolVersioningTest(KitBase):
         self.write("sims/vs-ref/SCOPE.toml", self.BENCH_SCOPE)
         self.write("sims/vs-ref/tolerances.toml", 'decided_by = "owner"\n')
         self.tool_repo()
-        sh("git", "tag", "-a", "v0.2.0", "-m", "2026-09-20 first minor", cwd=self.repo)
+        sh("git", "tag", "-a", "--cleanup=verbatim", "v0.2.0", "-m", "2026-09-20 first minor", cwd=self.repo)
         self.assertIn("sims/vs-ref has no results/0.2.0.json", self.release_check().stdout)
         self.write("sims/vs-ref/results/0.2.0.json", '{"passed": false}\n')
         self.assertIn("sims/vs-ref failed at 0.2.0", self.release_check().stdout)
         self.assertEqual(self.release_check().returncode, 1)
-        log = self.read("CHANGELOG.md").replace("- first\n", "- first\n\n### Benches\n- sims/vs-ref: the "
-                                                "reference has a known off-by-one; reported upstream.\n")
-        self.write("CHANGELOG.md", log)
+        sh("git", "tag", "-f", "-a", "--cleanup=verbatim", "v0.2.0", "-m",
+           "2026-09-20 first minor\n\n### Benches\n- sims/vs-ref: the "
+           "reference has a known off-by-one; reported upstream.\n", cwd=self.repo)
         r = self.release_check()
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("named under ### Benches", r.stdout)
@@ -693,7 +699,7 @@ class ToolVersioningTest(KitBase):
 
     def test_a_bench_added_after_a_release_waits_for_the_next(self):
         self.tool_repo()
-        sh("git", "tag", "-a", "v0.2.0", "-m", "2026-09-20 first minor", cwd=self.repo)
+        sh("git", "tag", "-a", "--cleanup=verbatim", "v0.2.0", "-m", "2026-09-20 first minor", cwd=self.repo)
         self.write("sims/vs-ref/SCOPE.toml", self.BENCH_SCOPE)
         r = self.release_check()
         self.assertEqual(r.returncode, 0, r.stdout)
@@ -703,24 +709,25 @@ class ToolVersioningTest(KitBase):
         self.write("sims/vs-ref/SCOPE.toml", self.BENCH_SCOPE)
         self.write("sims/vs-ref/tolerances.toml", 'decided_by = "owner"\n')
         self.write("sims/vs-ref/results/0.2.0.json", '{"passed": false}\n')
-        self.tool_repo(heading="## [0.2.0] — 2026-09-20\n\n### Benches\n- sims/vs-ref2: unrelated")
-        sh("git", "tag", "-a", "v0.2.0", "-m", "2026-09-20 first minor", cwd=self.repo)
+        self.tool_repo()
+        sh("git", "tag", "-a", "--cleanup=verbatim", "v0.2.0", "-m",
+           "2026-09-20 first minor\n\n### Benches\n- sims/vs-ref2: unrelated", cwd=self.repo)
         self.assertIn("sims/vs-ref failed at 0.2.0", self.release_check().stdout)
 
     def test_a_patch_may_not_change_outputs(self):
-        self.tool_repo(version="0.2.1", heading="## [0.2.1]\n\n### Outputs changed\n- `rate` now measured")
+        self.tool_repo(version="0.2.1")
+        sh("git", "tag", "-a", "--cleanup=verbatim", "v0.2.1", "-m",
+           "2026-09-21 fix\n\n### Outputs changed\n- `rate` now measured", cwd=self.repo)
         r = self.release_check()
         self.assertEqual(r.returncode, 1)
         self.assertIn("PATCH release", r.stdout)
 
-    def test_dunder_version_and_a_missing_heading(self):
+    def test_dunder_version(self):
         self.write("pkg/__init__.py", '__version__ = "0.3.0"\n')
         self.write("CITATION.cff", "version: 0.3.0\n")
-        self.write("CHANGELOG.md", "## [0.2.0] — 2026-09-20\n")
         sh("git", "add", "-A", cwd=self.repo)
         r = self.release_check()
         self.assertIn("__version__ in pkg/__init__.py", r.stdout)
-        self.assertIn("no heading for 0.3.0", r.stdout)
         self.write("pkg/other.py", '__version__ = "0.3.1"\n')
         sh("git", "add", "-A", cwd=self.repo)
         self.assertIn("disagrees", self.release_check().stdout)
@@ -728,12 +735,11 @@ class ToolVersioningTest(KitBase):
     def test_tool_toml_is_a_source_and_a_mirror(self):
         self.write("TOOL.toml", 'kind = "tool"\nname = "t"\nversion = "0.4.0"\n\n[[consumers]]\nversion = "9"\n')
         self.write("CITATION.cff", "version: 0.4.0\n")
-        self.write("CHANGELOG.md", "## [0.4.0]\n")
         sh("git", "add", "-A", cwd=self.repo)
         r = self.release_check()
         self.assertEqual(r.returncode, 0, r.stdout)
         self.assertIn("version 0.4.0 (TOOL.toml version)", r.stdout)
-        self.tool_repo(version="0.5.0", heading="## [0.5.0]")  # pyproject is now the source
+        self.tool_repo(version="0.5.0")  # pyproject is now the source
         r = self.release_check()
         self.assertEqual(r.returncode, 1)
         self.assertIn("TOOL.toml version 0.4.0 != 0.5.0", r.stdout)
