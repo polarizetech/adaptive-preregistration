@@ -4,8 +4,8 @@
 
   - the version source (pyproject.toml [project] version, else one __version__ in tracked *.py, else
     TOOL.toml's version) is SemVer and equals CITATION.cff's version, and TOOL.toml's if there is one;
-  - CHANGELOG.md has a heading for that version;
-  - if the heading is dated (released), the annotated tag v<version> exists and its message has an ISO date;
+  - the release notes are the annotated tag v<version>'s message (or, before tagging, the file given with
+    --notes), which has an ISO date; a lightweight tag fails;
   - a PATCH release (X.Y.Z with Z > 0) has no "### Outputs changed" section;
   - there is no experiments/ or preregistrations/ at the repo root, and no preregistrations/ anywhere except
     directly inside a comparison unit (sims/<slug>/ or datasets/<slug>/, TOOL_VERSIONING.md §1a);
@@ -16,9 +16,9 @@
     [[references]] each with a tag that is not a branch name and a full commit, and has a tolerances.toml
     once it has results/;
   - at a released version, every bench sim in its tag has results/<version>.json, and one that failed is named under
-    "### Benches" in that version's CHANGELOG entry.
+    "### Benches" in that version's release notes.
 
-usage: .agents/tools/release-check [--repo PATH]
+usage: .agents/tools/release-check [--repo PATH] [--notes FILE]
 Exits 1 if any check fails, 0 otherwise. Not a hook: run it before tagging a release, and in CI.
 Stdlib only (Python 3.9+).
 """
@@ -98,16 +98,6 @@ def cff_version(repo):
         return None
     m = re.search(r"""^version:\s*["']?([^"'\s#]+)""", text, re.M)
     return m.group(1) if m else ""
-
-
-def changelog_entry(text, version):
-    """(heading line, body) of the CHANGELOG entry for `version`, or (None, None)."""
-    pat = re.compile(r"^##\s+\[?v?" + re.escape(version) + r"\]?(?=[\s\]]|$).*$", re.M)
-    m = pat.search(text)
-    if not m:
-        return None, None
-    nxt = re.search(r"^##\s", text[m.end():], re.M)
-    return m.group(0), text[m.end():m.end() + nxt.start()] if nxt else text[m.end():]
 
 
 def comparison_units(repo):
@@ -221,14 +211,14 @@ def check_benches(repo, version, released, body):
                 section = re.search(r"^###\s+Benches\b(.*?)(?=^###?\s|\Z)", body or "", re.M | re.S)
                 named = section and re.search(rf"(?<![\w/.-]){re.escape(bench)}(?![\w/.-])", section.group(1))
                 if not named:
-                    fails.append(f"{bench} failed at {version}; name it under ### Benches in the CHANGELOG entry, "
+                    fails.append(f"{bench} failed at {version}; name it under ### Benches in the release notes, "
                                  "with why the release goes ahead, or fix it")
                 else:
                     notes.append(f"{bench} failed at {version} (named under ### Benches)")
     return fails, notes
 
 
-def check(repo):
+def check(repo, notes_file=None):
     fails, notes = [], []
     released, body = False, None
     version, where = version_source(repo)
@@ -250,35 +240,35 @@ def check(repo):
     if version and tool and tool != version:
         fails.append(f"TOOL.toml version {tool} != {version} ({where})")
 
-    changelog = read(os.path.join(repo, "CHANGELOG.md"))
     if version:
-        if changelog is None:
-            fails.append("no CHANGELOG.md")
-        else:
-            heading, body = changelog_entry(changelog, version)
-            if heading is None:
-                fails.append(f"CHANGELOG.md has no heading for {version}")
+        tag = f"v{version}"
+        code, kind = git(repo, "cat-file", "-t", f"refs/tags/{tag}")
+        if not code:
+            released = True
+            if kind != "tag":
+                fails.append(f"tag {tag} is lightweight; release tags are annotated "
+                             "(git tag -a --cleanup=verbatim), and the message is the release notes")
             else:
-                m = SEMVER.match(version)
-                if m and int(m.group(3)) > 0 and re.search(r"^###\s+Outputs changed\b", body, re.M):
-                    fails.append(f"{version} is a PATCH release but its CHANGELOG entry has '### Outputs changed'; "
-                                 "output changes need a new MINOR")
-                if ISO_DATE.search(heading):
-                    released = True
-                    tag = f"v{version}"
-                    code, kind = git(repo, "cat-file", "-t", f"refs/tags/{tag}")
-                    if code:
-                        fails.append(f"CHANGELOG dates {version} as released, but tag {tag} doesn't exist")
-                    elif kind != "tag":
-                        fails.append(f"tag {tag} is lightweight; release tags are annotated (git tag -a)")
-                    else:
-                        _, msg = git(repo, "tag", "-l", "--format=%(contents)", tag)
-                        if not ISO_DATE.search(msg):
-                            fails.append(f"tag {tag}'s message has no ISO date (YYYY-MM-DD)")
-                        else:
-                            notes.append(f"released as {tag}")
+                _, body = git(repo, "tag", "-l", "--format=%(contents)", tag)
+                if not ISO_DATE.search(body):
+                    fails.append(f"tag {tag}'s message has no ISO date (YYYY-MM-DD)")
                 else:
-                    notes.append(f"{version} not released yet (its CHANGELOG heading has no date)")
+                    notes.append(f"released as {tag}")
+        elif notes_file:
+            body = read(notes_file)
+            if body is None:
+                fails.append(f"can't read the release notes {notes_file}")
+            else:
+                released = True
+                if not ISO_DATE.search(body):
+                    fails.append(f"the release notes {notes_file} have no ISO date (YYYY-MM-DD)")
+                notes.append(f"{version} is ready to tag as {tag}, with {notes_file} as its message")
+        else:
+            notes.append(f"{version} not released yet (no tag {tag}); run with --notes FILE before tagging")
+        m = SEMVER.match(version)
+        if body and m and int(m.group(3)) > 0 and re.search(r"^###\s+Outputs changed\b", body, re.M):
+            fails.append(f"{version} is a PATCH release but its release notes have '### Outputs changed'; "
+                         "output changes need a new MINOR")
 
     fails += check_comparisons(repo)
     bench_fails, bench_notes = check_benches(repo, version, released, body)
@@ -288,12 +278,13 @@ def check(repo):
 def main():
     ap = argparse.ArgumentParser(prog="release-check", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--repo", default=".", help="the tool repo (default: current directory)")
+    ap.add_argument("--notes", help="the release notes to tag with, checked before the tag exists")
     a = ap.parse_args()
     code, repo = git(a.repo, "rev-parse", "--show-toplevel")
     if code:
         print(f"release-check: not a git repo: {os.path.abspath(a.repo)}", file=sys.stderr)
         return 1
-    fails, notes = check(repo)
+    fails, notes = check(repo, a.notes)
     for n in notes:
         print(f"release-check: {n}")
     for f in fails:

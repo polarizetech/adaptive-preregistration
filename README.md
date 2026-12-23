@@ -131,8 +131,7 @@ python3 -m unittest discover tests      # end-to-end tests against throwaway rep
 bin/kit_ap init --force /tmp/scratch    # try a working-tree install; the lock marks it `dirty`
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the rules on changes, and [CHANGELOG.md](CHANGELOG.md) for what
-changed between versions.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the rules on changes, and the [releases](https://github.com/polarizetech/adaptive-preregistration/releases) for what changed between versions.
 
 ## Citing and license
 

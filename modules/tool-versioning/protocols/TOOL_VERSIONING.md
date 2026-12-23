@@ -27,7 +27,7 @@ versions and releases, and nothing in the tool itself is preregistered outside i
    `CITATION.cff` (and `TOOL.toml`, if the repo has one); they all agree. Every release is an annotated tag `vX.Y.Z` with the ISO date in its message,
    pushed, and never moved or deleted.
 3. **A release that changes an output says so.** Any change to a number the tool produces bumps MINOR (before
-   1.0), and its `CHANGELOG.md` entry has an `### Outputs changed` section listing exactly what changed and
+   1.0), and its release notes have an `### Outputs changed` section listing exactly what changed and
    which consumers must re-run. A PATCH release never changes an output.
 4. **Consumers pin a tag, never a branch.** The tool keeps a list of its consumers and what each one uses, so a
    change to those is known to affect someone the tool can't test. A public tool keeps no such list (§4).
@@ -146,7 +146,7 @@ Each bench sim:
 - **is run when a new version is tagged**, not automatically (not in CI, not on every commit): the code it
   covers changes only through a release, and an `### Outputs changed` line that touches what it compares
   names it, like a consumer (§3). The release commit carries its result for that version. A failing bench sim
-  blocks the release unless the release's `CHANGELOG.md` entry names it under `### Benches` with why the
+  blocks the release unless the release notes name it under `### Benches` with why the
   release goes ahead (an accepted divergence, a reference bug); its result stays as it is.
 - **is listed** in `TOOL.toml` under `[[comparisons]]` with `kind = "bench"`, beside the comparison units.
 
@@ -166,9 +166,11 @@ finding: a study that relies on it cites the sim, its result file and the tool v
   `TOOL.toml`. Nothing else hard-codes the version; code reads it from that source.
 - **Mirrors agree with it.** `CITATION.cff` [2]: `version` equals the version source, and `date-released` is
   the tag's date. `TOOL.toml`, when present: its `version` equals it too. They change in the same commit.
-- **`CHANGELOG.md`** has one `## [X.Y.Z] — YYYY-MM-DD` heading per release, newest first, and an
-  `## [Unreleased]` heading for work since. A heading without a date is a release in preparation.
-- **Tags.** Every release is `git tag -a vX.Y.Z -m "YYYY-MM-DD <summary>"` on the release commit, pushed.
+- **Release notes, not a changelog file.** The repo keeps no `CHANGELOG.md`. A release's notes are its tag
+  message, and the same text is published as the repo host's release for that tag: a Forgejo release for a
+  private repo, a GitHub release for a public one. Each change is described in its commit message and pull
+  request. A version with no tag yet is a release in preparation.
+- **Tags.** Every release is `git tag -a --cleanup=verbatim vX.Y.Z -F notes.md` on the release commit, pushed. (`--cleanup=verbatim` keeps the `###` headings, which git strips by default.)
   Tags are never moved or deleted. A mistake is fixed with a new version. Protect `v*` tags on the host
   (a GitHub ruleset) and sign them (`git config tag.gpgSign true`) so the rule is enforced, not just stated.
 
@@ -182,10 +184,10 @@ consumer parses.
 
 - A change to an output bumps MINOR (before 1.0; MAJOR after, if it breaks consumers). PATCH releases don't
   change outputs. If a PATCH turns out to have changed one, release a new MINOR that says so; don't re-tag.
-- The release's `CHANGELOG.md` entry has an `### Outputs changed` section:
+- The release notes have an `### Outputs changed` section:
 
   ```markdown
-  ## [0.4.0] — 2026-10-02
+  2026-10-02 v0.4.0: measured sampling rate
 
   ### Outputs changed
   - `export_bids()`: `SamplingFrequency` is now the measured rate, not the declared one (was 256, now e.g. 255.87).
@@ -258,7 +260,7 @@ def test_core_imports_only_downward():
 
 If the tool can be extended by separate packages:
 
-- Each extension is **versioned separately** and has its own `CHANGELOG.md`.
+- Each extension is **versioned separately**, with its own tags and release notes.
 - Each declares the tool versions it was **tested against**, as a range from the tested version to the next
   MINOR: `>=0.4.0,<0.5.0`. Never an open upper bound.
 - When the tool's MINOR is bumped, it **refuses** extensions whose range doesn't include it, until the
@@ -303,20 +305,20 @@ docs may link to either, with the tag it tested.
 
 ## 9. Release checklist
 
-1. `CHANGELOG.md`: move the `[Unreleased]` entries under `## [X.Y.Z] — YYYY-MM-DD`; add `### Outputs changed`
-   if any output changed (§3), naming the consumers to re-run (§4).
+1. Write the release notes (`notes.md`, not committed): the ISO date and a summary, what changed since the
+   last tag (from the merged pull requests), and `### Outputs changed` if any output changed (§3), naming the
+   consumers to re-run (§4).
 2. Bump the version source and `CITATION.cff` (`version`, `date-released`) in the same commit.
 3. Run the tests, including the one-way dependency test (§5), then every bench sim (§1b) at the new version,
    committing each one's `results/<version>.json` (name any that fails under `### Benches`), then
-   `python3 .agents/tools/release-check`.
-4. `git tag -a vX.Y.Z -m "YYYY-MM-DD <summary>"`, then push the commit and the tag.
+   `python3 .agents/tools/release-check --notes notes.md`.
+4. `git tag -a --cleanup=verbatim vX.Y.Z -F notes.md`, push the commit and the tag, and publish the same notes as the host's release for the tag (Forgejo for a private repo, GitHub for a public one).
 5. Tell the consumers listed under `### Outputs changed`.
 
 `.agents/tools/release-check` (stdlib Python) checks what can be checked mechanically:
 
 - the version source exists, is SemVer, and equals `CITATION.cff`'s `version` (and `TOOL.toml`'s, if present);
-- `CHANGELOG.md` has a heading for that version;
-- if that heading is dated (released), the annotated tag `vX.Y.Z` exists, and its message has an ISO date;
+- the release notes are the annotated tag `vX.Y.Z`'s message (before tagging, the file given with `--notes`), and they have an ISO date;
 - a PATCH release has no `### Outputs changed` section;
 - there is no `experiments/` or `preregistrations/` at the repo root, and no `preregistrations/` anywhere
   except directly inside a comparison unit (`sims/<slug>/` or `datasets/<slug>/`);
@@ -326,10 +328,10 @@ docs may link to either, with the tag it tested.
   `[[references]]` with a tag that is not a branch name and a full commit, and has a `tolerances.toml` once
   it has results;
 - at a released version, every bench sim that is in its tag has `results/<version>.json`, and one that failed is named under
-  `### Benches` in that version's `CHANGELOG.md` entry.
+  `### Benches` in that version's release notes.
 
 It exits 1 if any check fails. Run it before tagging and in CI. It can't tell whether an output changed; that
-is the author's judgement, recorded in the changelog.
+is the author's judgement, recorded in the release notes.
 
 ---
 
@@ -352,5 +354,3 @@ These are specifications, cited for the conventions used; they have no DOI.
    the 0.y.z rule (§2).
 2. Druskat, S., et al. *Citation File Format (CFF)*, version 1.2.0. https://citation-file-format.github.io/.
    `CITATION.cff` fields `version` and `date-released` (§2).
-3. *Keep a Changelog* 1.1.0. https://keepachangelog.com/en/1.1.0/. `[Unreleased]` and dated release headings
-   (§2, §3).
